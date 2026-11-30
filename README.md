@@ -82,6 +82,28 @@ API 网关 `http://127.0.0.1:18265`。直接后端端口为 `19265`，数据库�
 }
 ```
 
+## 备份岗还原演练验收
+
+备份岗按演练单号验收还原结果，把「备份时的主库抄件」(`kind=primary`) 与「恢复实例的事务抄件」
+(`kind=restored`) 配成一对。两份抄件哪份先到都收，缺一份保持 `collecting`（待对账），
+两份齐了才验收；同一单号同类抄件内容不同返回 409 冲突、置 `conflicted` 并保留首次收下的原件，
+被拒抄件留在冲突记录里。收单与出结论均幂等：同内容重传不重记、验收中断后重试不重复出结论，
+已收下的抄件无需重传。同一实例续开多个演练单时按单号隔离，可在抄件上带 `instance` 校验，
+实例不符直接拒收以防串单。
+
+1. `POST /api/restore-drills` 登记演练单 `{"drill_no","instance","label"}`，单号唯一。
+2. `POST /api/restore-drills/{drill_no}/copies` 投递抄件
+   `{"kind":"primary|restored","content":"<GTID 集合>","instance":"<可选，校验用>"}`。
+   内容按 GTID 规范化后比对，等价写法（大小写、区间顺序、重叠相邻）不算冲突。
+3. 验收中断或先到一份时，可 `POST /api/restore-drills/{drill_no}/verify` 补验；已出结论则回
+   `already_concluded=true`，不重复审计。
+4. `GET /api/restore-drills/{drill_no}` 看演练单、已收抄件与冲突留痕；
+   `GET /api/restore-drills?instance=<实例>` 按实例列出本实例的演练单，避免串单。
+
+结论 `verdict` 写明 `passed` 与两份集合的事务数，并分别列出
+`missing_transactions`（主库有、恢复实例缺的事务）和 `extra_transactions`（恢复实例多出来的事务）。
+演示种子预置 `RESTORE-DRILL-1129-01`（实例 `LABEL-REPLICA-3`），已收主库抄件，投递恢复件即可走完整流程。
+
 ## 目录与配置
 
 - `backend/src/domain/` 包含业务规格、输入、样本和机制实现。

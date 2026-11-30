@@ -49,3 +49,37 @@ audits = Table(
     Column("created_at_ms", BigInteger, nullable=False),
     Index("audit_created", "created_at_ms"),
 )
+drills = Table(
+    "restore_drills", metadata,
+    Column("id", String(36), primary_key=True),
+    Column("drill_no", String(45), nullable=False, unique=True),
+    Column("instance", String(45), nullable=False),
+    Column("label", String(100), nullable=False),
+    Column("owner", String(160), ForeignKey("users.email"), nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("created_at_ms", BigInteger, nullable=False),
+    Column("concluded_at_ms", BigInteger),
+    Column("verdict", JSON),
+    Index("drills_instance_order", "instance", "created_at_ms"),
+)
+drill_copies = Table(
+    "restore_drill_copies", metadata,
+    Column("drill_id", String(36), ForeignKey("restore_drills.id"), primary_key=True),
+    Column("kind", String(16), primary_key=True),
+    Column("content", Text, nullable=False),
+    Column("checksum", String(64), nullable=False),
+    Column("received_at_ms", BigInteger, nullable=False),
+    Column("received_by", String(160), ForeignKey("users.email"), nullable=False),
+)
+drill_conflicts = Table(
+    "restore_drill_conflicts", metadata,
+    Column("id", String(36), primary_key=True),
+    Column("drill_id", String(36), ForeignKey("restore_drills.id"), nullable=False),
+    Column("kind", String(16), nullable=False),
+    Column("rejected_content", Text, nullable=False),
+    Column("rejected_checksum", String(64), nullable=False),
+    Column("kept_checksum", String(64), nullable=False),
+    Column("actor", String(160), ForeignKey("users.email"), nullable=False),
+    Column("created_at_ms", BigInteger, nullable=False),
+    Index("drill_conflicts_order", "drill_id", "created_at_ms"),
+)
